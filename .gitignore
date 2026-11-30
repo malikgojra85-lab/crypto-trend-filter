@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Generated dashboard snapshots (rebuild with ./refresh.sh)
+crypto_trend_filter.html
+crypto_trend_filter_all.html
+
+# Local scan artifacts
+*.json
+!package.json
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# WorkBuddy internal project data
+.codebuddy/
