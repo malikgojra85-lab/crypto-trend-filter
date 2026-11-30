@@ -29,3 +29,7 @@ index.html
 index_mobile.html
 trend_mobile.html
 signals_mobile.html
+
+# GitHub Pages build output IS committed (docs/) — that is the mobile link
+!docs/
+!docs/**

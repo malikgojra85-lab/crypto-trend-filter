@@ -1,0 +1,3582 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0c10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Signals</title>
+<style>
+:root{--bg:#0a0c10;--panel:#11151c;--line:#222a36;--txt:#e6ecf5;--dim:#7d8899;
+  --green:#22c55e;--red:#ef4444;--amber:#f59e0b;--blue:#3b82f6;--r:14px;
+  --safe-b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--txt);
+  font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  font-size:14px;line-height:1.4;min-height:100vh;
+  padding-bottom:calc(76px + var(--safe-b));-webkit-font-smoothing:antialiased}
+
+/* ---------- header ---------- */
+.top{position:sticky;top:0;z-index:30;background:rgba(10,12,16,.94);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px}
+.thead{display:flex;align-items:center;gap:9px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex:none;
+  box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+h1{font-size:16px;font-weight:600;letter-spacing:-.2px}
+.tstamp{margin-left:auto;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+
+/* hero stats */
+.hero{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:11px}
+.hs{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:9px 10px}
+.hs .k{font-size:9px;color:var(--dim);letter-spacing:.7px;text-transform:uppercase}
+.hs .v{font-size:20px;font-weight:600;letter-spacing:-.6px;margin-top:2px;
+  font-variant-numeric:tabular-nums}
+.hs .d{font-size:9.5px;color:var(--dim);margin-top:1px}
+.g{color:var(--green)} .r{color:var(--red)} .y{color:var(--amber)}
+.hs.risk{grid-column:span 3;display:flex;align-items:center;gap:12px;padding:10px 12px}
+.hs.risk .k{flex:none;writing-mode:vertical-rl;transform:rotate(180deg);
+  letter-spacing:.6px;font-size:8.5px;text-align:center}
+.hs.risk .v{margin:0;font-size:18px;flex:none}
+.hs.risk .d{margin:0;margin-left:auto;text-align:right;max-width:58%;line-height:1.35}
+
+/* ---------- filter rails ---------- */
+.railwrap{position:relative;-webkit-mask-image:linear-gradient(90deg,#000 0,#000 88%,transparent 100%);
+  mask-image:linear-gradient(90deg,#000 0,#000 88%,transparent 100%)}
+.rail{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;
+  padding:9px 16px 0;margin:0 -16px;
+  scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.rail::-webkit-scrollbar{display:none}
+.rail::after{content:"";flex:none;width:12px}
+.chip{flex:none;background:var(--panel);border:1px solid var(--line);color:var(--dim);
+  padding:8px 14px;border-radius:20px;font:inherit;font-size:12px;letter-spacing:.2px;
+  cursor:pointer;transition:.15s;white-space:nowrap;min-height:36px;
+  display:inline-flex;align-items:center;gap:5px}
+.chip:active{transform:scale(.96)}
+.chip.on{background:#1a2534;color:var(--txt);border-color:var(--blue);
+  box-shadow:inset 0 0 0 1px rgba(59,130,246,.35)}
+.chip .n{font-size:10px;opacity:.65;font-variant-numeric:tabular-nums}
+
+.searchrow{display:flex;gap:8px;margin-top:9px}
+.search{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--txt);
+  font:inherit;font-size:13px;padding:9px 14px;border-radius:10px;outline:none;min-height:40px}
+.search:focus{border-color:var(--blue)}
+.search::placeholder{color:#4a5566}
+
+/* ---------- list ---------- */
+#list{padding:12px 12px 0;display:flex;flex-direction:column;gap:11px}
+.card{background:linear-gradient(180deg,#11151c 0%,#0d1015 100%);
+  border:1px solid var(--line);border-radius:var(--r);padding:13px 13px 12px;
+  position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px}
+.card.long::before{background:var(--green)}
+.card.short::before{background:var(--red)}
+.card.armed{opacity:.74}
+.card.armed::before{opacity:.45}
+
+.chead{display:flex;align-items:flex-start;gap:8px;margin-bottom:9px}
+.lhs{min-width:0;flex:1}
+.sym{font-size:17px;font-weight:700;letter-spacing:-.3px;line-height:1.15}
+.meta{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;display:block;margin-top:2px}
+.rhs{display:flex;align-items:center;gap:7px;flex:none}
+.grade{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;border:1px solid;flex:none}
+.gA{color:#4ade80;background:#0d2a18;border-color:#22c55e}
+.gB{color:#60a5fa;background:#0e1c2e;border-color:#3b82f6}
+.gC{color:#fbbf24;background:#241d0b;border-color:#a16207}
+.gD{color:#9ca3af;background:#1a1f28;border-color:#374151}
+.g-{color:var(--dim);background:#151a22;border-color:#2a3340}
+.side{font-size:11px;font-weight:700;padding:5px 9px;border-radius:6px;
+  letter-spacing:.4px;border:1px solid;white-space:nowrap}
+.side.long{color:var(--green);background:#0d2a18;border-color:#1b5e35}
+.side.short{color:var(--red);background:#2a0f0f;border-color:#7a2020}
+
+.statebar{display:flex;align-items:center;gap:8px;margin-bottom:11px;font-size:10.5px}
+.stpill{padding:3px 8px;border-radius:5px;border:1px solid;font-weight:700;letter-spacing:.3px}
+.stpill.long{color:var(--green);background:#0d2a18;border-color:#1b5e35}
+.stpill.short{color:var(--red);background:#2a0f0f;border-color:#7a2020}
+.trig{color:var(--dim);letter-spacing:.3px}
+.q{margin-left:auto;color:var(--dim);font-variant-numeric:tabular-nums}
+
+/* the three numbers that matter: big and thumb-readable */
+.levels{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:6px;margin-bottom:10px}
+.lv{background:#0d1117;border:1px solid #1e2630;border-radius:8px;padding:7px 8px;
+  display:flex;flex-direction:column;gap:1px;min-width:0}
+.lk{font-size:8.5px;color:var(--dim);letter-spacing:.7px}
+.lvv{font-size:13px;font-variant-numeric:tabular-nums;font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.4px}
+.ld{font-size:9px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv.entry{border-color:#1e3a5f;background:#0b1622} .lv.entry .lvv{color:#7dd3fc;font-size:14px}
+.lv.stop{border-color:#5f1e1e;background:#1a0d0d} .lv.stop .lvv{color:#fca5a5}
+.lv.stop .ld{color:#c97070}
+.lv.tp{border-color:#1e4f30;background:#0a1a11} .lv.tp .lvv{color:#86efac}
+.lv.tp .ld{color:#6fae86}
+
+.progwrap{margin-bottom:10px}
+.prog{height:5px;background:#1a1f28;border-radius:3px;position:relative}
+.progfill{height:100%;border-radius:3px}
+.progfill.long{background:linear-gradient(90deg,#166534,var(--green))}
+.progfill.short{background:linear-gradient(90deg,#7f1d1d,var(--red))}
+.progmark{position:absolute;top:-4px;width:2px;height:13px;background:#e6ecf5;border-radius:1px}
+.proglbl{display:flex;justify-content:space-between;font-size:9px;color:var(--dim);margin-top:4px}
+.proglbl span:nth-child(2){color:#b8c2d0}
+
+.tp234{display:flex;gap:12px;flex-wrap:wrap;font-size:10.5px;color:#a8b3c2;
+  font-variant-numeric:tabular-nums;margin-bottom:10px}
+.tp234 b{color:var(--dim);font-weight:400;font-size:9px;letter-spacing:.4px;margin-right:3px}
+.tp234 .rr{margin-left:auto;color:var(--dim)}
+.tp234 .rr b{color:#93c5fd;font-size:11px;font-weight:600;letter-spacing:0}
+
+.sizing{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding:9px;
+  background:#0b0f14;border:1px solid #1a212b;border-radius:9px;margin-bottom:10px}
+.sz{display:flex;flex-direction:column;gap:1px;min-width:0}
+.sk{font-size:8.5px;color:var(--dim);letter-spacing:.5px}
+.sv{font-size:12.5px;color:#c3ccd9;font-variant-numeric:tabular-nums;font-weight:500;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv.risk{color:#fbbf24}
+
+.waiting{display:flex;align-items:center;gap:8px;background:#0d1117;
+  border:1px dashed #253040;border-radius:9px;padding:11px 12px;
+  font-size:11.5px;color:var(--dim);margin-bottom:9px;line-height:1.35}
+.wdot{width:6px;height:6px;border-radius:50%;background:var(--amber);flex:none;
+  animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}
+
+.trendrow{display:flex;gap:5px;flex-wrap:wrap}
+.tp{font-size:9.5px;padding:3px 7px;border-radius:5px;border:1px solid;letter-spacing:.2px;
+  font-variant-numeric:tabular-nums}
+.tp.b{color:var(--green);background:#0b2417;border-color:#1b5e35}
+.tp.s{color:var(--red);background:#28100f;border-color:#7a2020}
+.tp.f{color:var(--amber);background:#1a1a14;border-color:#4d4420}
+.tp.n{color:var(--dim);background:#151a22;border-color:#2a3340}
+
+.why{margin-top:10px;border-top:1px solid var(--line);padding-top:9px}
+.why summary{font-size:11.5px;color:var(--dim);cursor:pointer;list-style:none;
+  display:flex;align-items:center;gap:5px;user-select:none;min-height:24px}
+.why summary::-webkit-details-marker{display:none}
+.why summary::before{content:"▸";font-size:9px;transition:.15s}
+.why[open] summary::before{transform:rotate(90deg)}
+.rs,.ws{list-style:none;margin-top:7px;display:flex;flex-direction:column;gap:5px}
+.rs li,.ws li{font-size:11.5px;color:#a8b3c2;line-height:1.45;padding-left:10px;position:relative}
+.rs li::before{content:"·";position:absolute;left:2px;color:var(--dim)}
+.ws li::before{content:"!";position:absolute;left:2px;color:var(--amber);font-weight:700}
+.warnbox{margin-top:9px;background:#1a1608;border:1px solid #3d3410;border-radius:7px;padding:8px 10px}
+.warnbox b{font-size:9px;color:var(--amber);letter-spacing:.7px;display:block;margin-bottom:4px}
+.ws li{color:#d4b96a}
+
+#empty{text-align:center;padding:60px 20px;color:var(--dim);font-size:13px;line-height:1.6}
+footer{padding:22px 16px 10px;font-size:11px;color:#5f6b7d;line-height:1.65}
+footer b{color:#8b97a8}
+.hidden{display:none!important}
+
+/* ---------- bottom tab bar ---------- */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;
+  background:rgba(13,16,21,.97);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;padding:9px 0 8px;color:var(--dim);text-decoration:none;font-size:10px;
+  letter-spacing:.3px;min-height:56px}
+.tabs a.on{color:var(--txt)}
+.tabs a.on .ic{color:var(--blue)}
+.ic{font-size:17px;line-height:1}
+
+@media(min-width:560px){
+  #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));
+    align-items:start;max-width:1100px;margin:0 auto}
+  .hero{grid-template-columns:repeat(6,1fr)}
+  .hs.risk{grid-column:span 6}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head>
+<body>
+
+<header class="top">
+  <div class="thead">
+    <span class="dot"></span>
+    <h1>Signals</h1>
+    <span class="tstamp">Nov 30 · 02:53 UTC</span>
+  </div>
+
+  <div class="hero">
+    <div class="hs"><div class="k">Live</div><div class="v g">7</div><div class="d">triggered</div></div>
+    <div class="hs"><div class="k">Long</div><div class="v g">6</div><div class="d">▲ buy</div></div>
+    <div class="hs"><div class="k">Short</div><div class="v r">1</div><div class="d">▼ sell</div></div>
+    <div class="hs risk">
+      <div class="k">TOTAL RISK</div>
+      <div class="v y">$700</div>
+      <div class="d">if every live signal hits its stop · 0× A-grade setups</div>
+    </div>
+  </div>
+
+  <div class="railwrap">
+    <div class="rail" id="rail1">
+      <button class="chip on" data-f="live">LIVE <span class="n">7</span></button>
+      <button class="chip" data-f="all">ALL <span class="n">102</span></button>
+      <button class="chip" data-f="A">GRADE A <span class="n">0</span></button>
+      <button class="chip" data-f="AB">A + B <span class="n">1</span></button>
+      <button class="chip" data-f="breakout">BREAKOUT</button>
+      <button class="chip" data-f="pullback">PULLBACK</button>
+      <button class="chip" data-f="reclaim">RECLAIM</button>
+      <button class="chip" data-f="armed">ARMED <span class="n">48</span></button>
+    </div>
+  </div>
+
+  <div class="searchrow">
+    <input class="search" id="q" type="search" inputmode="search"
+      placeholder="Search symbol…" autocomplete="off" autocorrect="off" spellcheck="false">
+  </div>
+</header>
+
+<main id="list">
+
+<article class="card short live" data-side="SHORT" data-state="TRIGGERED"
+  data-grade="B" data-trig="PULLBACK" data-sym="grvt" data-q="73.3" data-vol="26574053">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">GRVT</h2>
+      <span class="meta">0.09520 · $26.6M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade gB">B</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">● LIVE</span>
+    <span class="trig">PULLBACK</span>
+    <span class="q">Q 73</span>
+  </div>
+  
+    <div class="levels">
+      <div class="lv stop"><span class="lk">STOP</span><span class="lvv">0.09809</span><span class="ld">-3.0%</span></div>
+      <div class="lv entry"><span class="lk">ENTRY</span><span class="lvv">0.09520</span><span class="ld">now 0.09520</span></div>
+      <div class="lv tp"><span class="lk">TP1</span><span class="lvv">0.09231</span><span class="ld">+3.0%</span></div>
+    </div>
+    <div class="progwrap">
+      <div class="prog"><div class="progfill short" style="width:0.0%"></div>
+        <div class="progmark" style="left:0.0%"></div></div>
+      <div class="proglbl"><span>entry</span><span>0% to TP1</span><span>TP1</span></div>
+    </div>
+    <div class="tp234">
+      <span><b>TP2</b> 0.08942</span>
+      <span><b>TP3</b> 0.08654</span>
+      <span class="rr">R:R <b>1:3.0</b></span>
+    </div>
+    <div class="sizing">
+      <div class="sz"><span class="sk">SIZE</span><span class="sv">34,629.0</span></div>
+      <div class="sz"><span class="sk">NOTIONAL</span><span class="sv">$3,297</span></div>
+      <div class="sz"><span class="sk">RISK</span><span class="sv risk">$100</span></div>
+      <div class="sz"><span class="sk">STOP DIST</span><span class="sv">3.03%</span></div>
+    </div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -87</span>
+    <span class="tp s">15M BEAR -55</span>
+    <span class="tp n">ADX 38/34</span>
+    <span class="tp n">ATR 2.02%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish (score -87), 15M bearish (score -55)</li><li>15M pullback: closed back below EMA20 after rallying above it (1b)</li></ul>
+    <div class="warnbox"><b>WARNINGS</b><ul class="ws"><li>elevated stop 3.0%</li></ul></div>
+  </details>
+</article>
+<article class="card long live" data-side="LONG" data-state="TRIGGERED"
+  data-grade="C" data-trig="BREAKOUT" data-sym="1000pepe" data-q="60.6" data-vol="286765929">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">1000PEPE</h2>
+      <span class="meta">0.0035740 · $286.8M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade gC">C</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">● LIVE</span>
+    <span class="trig">BREAKOUT</span>
+    <span class="q">Q 61</span>
+  </div>
+  
+    <div class="levels">
+      <div class="lv stop"><span class="lk">STOP</span><span class="lvv">0.0035245</span><span class="ld">-1.4%</span></div>
+      <div class="lv entry"><span class="lk">ENTRY</span><span class="lvv">0.0035740</span><span class="ld">now 0.0035740</span></div>
+      <div class="lv tp"><span class="lk">TP1</span><span class="lvv">0.0036234</span><span class="ld">+1.4%</span></div>
+    </div>
+    <div class="progwrap">
+      <div class="prog"><div class="progfill long" style="width:0.0%"></div>
+        <div class="progmark" style="left:0.0%"></div></div>
+      <div class="proglbl"><span>entry</span><span>0% to TP1</span><span>TP1</span></div>
+    </div>
+    <div class="tp234">
+      <span><b>TP2</b> 0.0036729</span>
+      <span><b>TP3</b> 0.0037224</span>
+      <span class="rr">R:R <b>1:3.0</b></span>
+    </div>
+    <div class="sizing">
+      <div class="sz"><span class="sk">SIZE</span><span class="sv">2,022,292</span></div>
+      <div class="sz"><span class="sk">NOTIONAL</span><span class="sv">$7,228</span></div>
+      <div class="sz"><span class="sk">RISK</span><span class="sv risk">$100</span></div>
+      <div class="sz"><span class="sk">STOP DIST</span><span class="sv">1.38%</span></div>
+    </div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +50</span>
+    <span class="tp b">15M BULL +82</span>
+    <span class="tp n">ADX 24/28</span>
+    <span class="tp n">ATR 0.92%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish (score +50), 15M bullish (score +82)</li><li>15M breakout: closed above 20-bar high 0.0035643</li></ul>
+    
+  </details>
+</article>
+<article class="card long live" data-side="LONG" data-state="TRIGGERED"
+  data-grade="C" data-trig="BREAKOUT" data-sym="btc" data-q="52.8" data-vol="11015387291">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">BTC</h2>
+      <span class="meta">60,527.40 · $11.0B</span>
+    </div>
+    <div class="rhs">
+      <span class="grade gC">C</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">● LIVE</span>
+    <span class="trig">BREAKOUT</span>
+    <span class="q">Q 53</span>
+  </div>
+  
+    <div class="levels">
+      <div class="lv stop"><span class="lk">STOP</span><span class="lvv">60,070.49</span><span class="ld">-0.8%</span></div>
+      <div class="lv entry"><span class="lk">ENTRY</span><span class="lvv">60,527.40</span><span class="ld">now 60,527.40</span></div>
+      <div class="lv tp"><span class="lk">TP1</span><span class="lvv">60,984.31</span><span class="ld">+0.8%</span></div>
+    </div>
+    <div class="progwrap">
+      <div class="prog"><div class="progfill long" style="width:0.0%"></div>
+        <div class="progmark" style="left:0.0%"></div></div>
+      <div class="proglbl"><span>entry</span><span>0% to TP1</span><span>TP1</span></div>
+    </div>
+    <div class="tp234">
+      <span><b>TP2</b> 61,441.22</span>
+      <span><b>TP3</b> 61,898.13</span>
+      <span class="rr">R:R <b>1:3.0</b></span>
+    </div>
+    <div class="sizing">
+      <div class="sz"><span class="sk">SIZE</span><span class="sv">0.2189</span></div>
+      <div class="sz"><span class="sk">NOTIONAL</span><span class="sv">$13,247</span></div>
+      <div class="sz"><span class="sk">RISK</span><span class="sv risk">$100</span></div>
+      <div class="sz"><span class="sk">STOP DIST</span><span class="sv">0.75%</span></div>
+    </div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +43</span>
+    <span class="tp b">15M BULL +60</span>
+    <span class="tp n">ADX 24/19</span>
+    <span class="tp n">ATR 0.50%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish (score +43), 15M bullish (score +60)</li><li>15M breakout: closed above 20-bar high 60497.8</li></ul>
+    
+  </details>
+</article>
+<article class="card long live" data-side="LONG" data-state="TRIGGERED"
+  data-grade="C" data-trig="BREAKOUT" data-sym="wif" data-q="52.5" data-vol="14596735">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">WIF</h2>
+      <span class="meta">0.13830 · $14.6M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade gC">C</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">● LIVE</span>
+    <span class="trig">BREAKOUT</span>
+    <span class="q">Q 52</span>
+  </div>
+  
+    <div class="levels">
+      <div class="lv stop"><span class="lk">STOP</span><span class="lvv">0.13671</span><span class="ld">-1.2%</span></div>
+      <div class="lv entry"><span class="lk">ENTRY</span><span class="lvv">0.13830</span><span class="ld">now 0.13830</span></div>
+      <div class="lv tp"><span class="lk">TP1</span><span class="lvv">0.13989</span><span class="ld">+1.2%</span></div>
+    </div>
+    <div class="progwrap">
+      <div class="prog"><div class="progfill long" style="width:0.0%"></div>
+        <div class="progmark" style="left:0.0%"></div></div>
+      <div class="proglbl"><span>entry</span><span>0% to TP1</span><span>TP1</span></div>
+    </div>
+    <div class="tp234">
+      <span><b>TP2</b> 0.14149</span>
+      <span><b>TP3</b> 0.14308</span>
+      <span class="rr">R:R <b>1:3.0</b></span>
+    </div>
+    <div class="sizing">
+      <div class="sz"><span class="sk">SIZE</span><span class="sv">62,794.2</span></div>
+      <div class="sz"><span class="sk">NOTIONAL</span><span class="sv">$8,684</span></div>
+      <div class="sz"><span class="sk">RISK</span><span class="sv risk">$100</span></div>
+      <div class="sz"><span class="sk">STOP DIST</span><span class="sv">1.15%</span></div>
+    </div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +55</span>
+    <span class="tp b">15M BULL +60</span>
+    <span class="tp n">ADX 19/18</span>
+    <span class="tp n">ATR 0.77%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish (score +55), 15M bullish (score +60)</li><li>15M breakout: closed above 20-bar high 0.138</li></ul>
+    
+  </details>
+</article>
+<article class="card long live" data-side="LONG" data-state="TRIGGERED"
+  data-grade="C" data-trig="BREAKOUT" data-sym="bch" data-q="52.2" data-vol="68398831">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">BCH</h2>
+      <span class="meta">213.1400 · $68.4M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade gC">C</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">● LIVE</span>
+    <span class="trig">BREAKOUT</span>
+    <span class="q">Q 52</span>
+  </div>
+  
+    <div class="levels">
+      <div class="lv stop"><span class="lk">STOP</span><span class="lvv">210.9666</span><span class="ld">-1.0%</span></div>
+      <div class="lv entry"><span class="lk">ENTRY</span><span class="lvv">213.1400</span><span class="ld">now 213.1400</span></div>
+      <div class="lv tp"><span class="lk">TP1</span><span class="lvv">215.3134</span><span class="ld">+1.0%</span></div>
+    </div>
+    <div class="progwrap">
+      <div class="prog"><div class="progfill long" style="width:0.0%"></div>
+        <div class="progmark" style="left:0.0%"></div></div>
+      <div class="proglbl"><span>entry</span><span>0% to TP1</span><span>TP1</span></div>
+    </div>
+    <div class="tp234">
+      <span><b>TP2</b> 217.4868</span>
+      <span><b>TP3</b> 219.6603</span>
+      <span class="rr">R:R <b>1:3.0</b></span>
+    </div>
+    <div class="sizing">
+      <div class="sz"><span class="sk">SIZE</span><span class="sv">46.01</span></div>
+      <div class="sz"><span class="sk">NOTIONAL</span><span class="sv">$9,807</span></div>
+      <div class="sz"><span class="sk">RISK</span><span class="sv risk">$100</span></div>
+      <div class="sz"><span class="sk">STOP DIST</span><span class="sv">1.02%</span></div>
+    </div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +56</span>
+    <span class="tp b">15M BULL +57</span>
+    <span class="tp n">ADX 18/25</span>
+    <span class="tp n">ATR 0.68%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish (score +56), 15M bullish (score +57)</li><li>15M breakout: closed above 20-bar high 212.86</li></ul>
+    
+  </details>
+</article>
+<article class="card long live" data-side="LONG" data-state="TRIGGERED"
+  data-grade="C" data-trig="BREAKOUT" data-sym="bnb" data-q="46.8" data-vol="244574090">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">BNB</h2>
+      <span class="meta">559.7400 · $244.6M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade gC">C</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">● LIVE</span>
+    <span class="trig">BREAKOUT</span>
+    <span class="q">Q 47</span>
+  </div>
+  
+    <div class="levels">
+      <div class="lv stop"><span class="lk">STOP</span><span class="lvv">556.0176</span><span class="ld">-0.7%</span></div>
+      <div class="lv entry"><span class="lk">ENTRY</span><span class="lvv">559.7400</span><span class="ld">now 559.7400</span></div>
+      <div class="lv tp"><span class="lk">TP1</span><span class="lvv">563.4624</span><span class="ld">+0.7%</span></div>
+    </div>
+    <div class="progwrap">
+      <div class="prog"><div class="progfill long" style="width:0.0%"></div>
+        <div class="progmark" style="left:0.0%"></div></div>
+      <div class="proglbl"><span>entry</span><span>0% to TP1</span><span>TP1</span></div>
+    </div>
+    <div class="tp234">
+      <span><b>TP2</b> 567.1849</span>
+      <span><b>TP3</b> 570.9073</span>
+      <span class="rr">R:R <b>1:3.0</b></span>
+    </div>
+    <div class="sizing">
+      <div class="sz"><span class="sk">SIZE</span><span class="sv">26.86</span></div>
+      <div class="sz"><span class="sk">NOTIONAL</span><span class="sv">$15,037</span></div>
+      <div class="sz"><span class="sk">RISK</span><span class="sv risk">$100</span></div>
+      <div class="sz"><span class="sk">STOP DIST</span><span class="sv">0.67%</span></div>
+    </div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +40</span>
+    <span class="tp b">15M BULL +59</span>
+    <span class="tp n">ADX 19/19</span>
+    <span class="tp n">ATR 0.44%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish (score +40), 15M bullish (score +59)</li><li>15M breakout: closed above 20-bar high 559.42</li></ul>
+    
+  </details>
+</article>
+<article class="card long live" data-side="LONG" data-state="TRIGGERED"
+  data-grade="C" data-trig="BREAKOUT" data-sym="sol" data-q="45.8" data-vol="1260750945">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">SOL</h2>
+      <span class="meta">71.9900 · $1.3B</span>
+    </div>
+    <div class="rhs">
+      <span class="grade gC">C</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">● LIVE</span>
+    <span class="trig">BREAKOUT</span>
+    <span class="q">Q 46</span>
+  </div>
+  
+    <div class="levels">
+      <div class="lv stop"><span class="lk">STOP</span><span class="lvv">71.3317</span><span class="ld">-0.9%</span></div>
+      <div class="lv entry"><span class="lk">ENTRY</span><span class="lvv">71.9900</span><span class="ld">now 71.9900</span></div>
+      <div class="lv tp"><span class="lk">TP1</span><span class="lvv">72.6483</span><span class="ld">+0.9%</span></div>
+    </div>
+    <div class="progwrap">
+      <div class="prog"><div class="progfill long" style="width:0.0%"></div>
+        <div class="progmark" style="left:0.0%"></div></div>
+      <div class="proglbl"><span>entry</span><span>0% to TP1</span><span>TP1</span></div>
+    </div>
+    <div class="tp234">
+      <span><b>TP2</b> 73.3067</span>
+      <span><b>TP3</b> 73.9650</span>
+      <span class="rr">R:R <b>1:3.0</b></span>
+    </div>
+    <div class="sizing">
+      <div class="sz"><span class="sk">SIZE</span><span class="sv">151.90</span></div>
+      <div class="sz"><span class="sk">NOTIONAL</span><span class="sv">$10,935</span></div>
+      <div class="sz"><span class="sk">RISK</span><span class="sv risk">$100</span></div>
+      <div class="sz"><span class="sk">STOP DIST</span><span class="sv">0.91%</span></div>
+    </div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +34</span>
+    <span class="tp b">15M BULL +61</span>
+    <span class="tp n">ADX 20/21</span>
+    <span class="tp n">ATR 0.61%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish (score +34), 15M bullish (score +61)</li><li>15M breakout: closed above 20-bar high 71.98</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="1000bonk" data-q="0.0" data-vol="17711194">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">1000BONK</h2>
+      <span class="meta">0.0020830 · $17.7M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M sideways</div>
+    <div class="tp234"><span>1H -40</span><span>15M +10</span><span>ADX 24</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -40</span>
+    <span class="tp f">15M SIDE +10</span>
+    <span class="tp n">ADX 24/23</span>
+    <span class="tp n">ATR 0.67%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="aave" data-q="0.0" data-vol="66326445">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">AAVE</h2>
+      <span class="meta">92.5800 · $66.3M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M sideways</div>
+    <div class="tp234"><span>1H -39</span><span>15M +12</span><span>ADX 24</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -39</span>
+    <span class="tp f">15M SIDE +12</span>
+    <span class="tp n">ADX 24/19</span>
+    <span class="tp n">ATR 0.71%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="arb" data-q="0.0" data-vol="36204768">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ARB</h2>
+      <span class="meta">0.11069 · $36.2M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M sideways</div>
+    <div class="tp234"><span>1H -59</span><span>15M -1</span><span>ADX 25</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -59</span>
+    <span class="tp f">15M SIDE -1</span>
+    <span class="tp n">ADX 25/19</span>
+    <span class="tp n">ATR 0.70%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="aria" data-q="0.0" data-vol="44859207">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ARIA</h2>
+      <span class="meta">0.34420 · $44.9M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M sideways</div>
+    <div class="tp234"><span>1H +36</span><span>15M -42</span><span>ADX 22</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +36</span>
+    <span class="tp f">15M SIDE -42</span>
+    <span class="tp n">ADX 22/14</span>
+    <span class="tp n">ATR 1.92%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="avax" data-q="0.0" data-vol="69880892">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">AVAX</h2>
+      <span class="meta">6.4490 · $69.9M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M sideways</div>
+    <div class="tp234"><span>1H -48</span><span>15M +7</span><span>ADX 26</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -48</span>
+    <span class="tp f">15M SIDE +7</span>
+    <span class="tp n">ADX 26/22</span>
+    <span class="tp n">ATR 0.65%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="blur" data-q="0.0" data-vol="51104046">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">BLUR</h2>
+      <span class="meta">0.0039270 · $51.1M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M bearish</div>
+    <div class="tp234"><span>1H -91</span><span>15M -89</span><span>ADX 52</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -91</span>
+    <span class="tp s">15M BEAR -89</span>
+    <span class="tp n">ADX 52/44</span>
+    <span class="tp n">ATR 4.44%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="bigtime" data-q="0.0" data-vol="14285050">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">BIGTIME</h2>
+      <span class="meta">0.0046970 · $14.3M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M bearish</div>
+    <div class="tp234"><span>1H -70</span><span>15M -65</span><span>ADX 21</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -70</span>
+    <span class="tp s">15M BEAR -65</span>
+    <span class="tp n">ADX 21/31</span>
+    <span class="tp n">ATR 0.94%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="btw" data-q="0.0" data-vol="133043094">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">BTW</h2>
+      <span class="meta">1.6614 · $133.0M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +84</span><span>15M +79</span><span>ADX 30</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +84</span>
+    <span class="tp b">15M BULL +79</span>
+    <span class="tp n">ADX 30/30</span>
+    <span class="tp n">ATR 3.54%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="bulla" data-q="0.0" data-vol="99074066">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">BULLA</h2>
+      <span class="meta">0.05433 · $99.1M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +23</span><span>15M +28</span><span>ADX 20</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +23</span>
+    <span class="tp b">15M BULL +28</span>
+    <span class="tp n">ADX 20/19</span>
+    <span class="tp n">ATR 3.90%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="dash" data-q="0.0" data-vol="12194411">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">DASH</h2>
+      <span class="meta">36.0100 · $12.2M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +39</span><span>15M +61</span><span>ADX 21</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +39</span>
+    <span class="tp b">15M BULL +61</span>
+    <span class="tp n">ADX 21/23</span>
+    <span class="tp n">ATR 0.70%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="dot" data-q="0.0" data-vol="30426976">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">DOT</h2>
+      <span class="meta">0.63680 · $30.4M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M sideways</div>
+    <div class="tp234"><span>1H -55</span><span>15M +6</span><span>ADX 32</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -55</span>
+    <span class="tp f">15M SIDE +6</span>
+    <span class="tp n">ADX 32/22</span>
+    <span class="tp n">ATR 0.65%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="elsa" data-q="0.0" data-vol="92331684">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ELSA</h2>
+      <span class="meta">0.11710 · $92.3M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +70</span><span>15M +62</span><span>ADX 26</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +70</span>
+    <span class="tp b">15M BULL +62</span>
+    <span class="tp n">ADX 26/22</span>
+    <span class="tp n">ATR 2.26%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="doge" data-q="0.0" data-vol="269472993">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">DOGE</h2>
+      <span class="meta">0.05785 · $269.5M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +49</span><span>15M +58</span><span>ADX 21</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +49</span>
+    <span class="tp b">15M BULL +58</span>
+    <span class="tp n">ADX 21/20</span>
+    <span class="tp n">ATR 0.58%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="eul" data-q="0.0" data-vol="31531625">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">EUL</h2>
+      <span class="meta">0.80640 · $31.5M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +80</span><span>15M +80</span><span>ADX 43</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +80</span>
+    <span class="tp b">15M BULL +80</span>
+    <span class="tp n">ADX 43/51</span>
+    <span class="tp n">ATR 4.21%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="evaa" data-q="0.0" data-vol="2437784860">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">EVAA</h2>
+      <span class="meta">10.6367 · $2.4B</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +96</span><span>15M +80</span><span>ADX 62</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +96</span>
+    <span class="tp b">15M BULL +80</span>
+    <span class="tp n">ADX 62/58</span>
+    <span class="tp n">ATR 9.42%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="fight" data-q="0.0" data-vol="587340404">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">FIGHT</h2>
+      <span class="meta">0.01386 · $587.3M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +87</span><span>15M +68</span><span>ADX 73</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +87</span>
+    <span class="tp b">15M BULL +68</span>
+    <span class="tp n">ADX 73/39</span>
+    <span class="tp n">ATR 12.95%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="hype" data-q="0.0" data-vol="658014580">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">HYPE</h2>
+      <span class="meta">66.0110 · $658.0M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +63</span><span>15M +66</span><span>ADX 22</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +63</span>
+    <span class="tp b">15M BULL +66</span>
+    <span class="tp n">ADX 22/26</span>
+    <span class="tp n">ATR 0.95%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="fogo" data-q="0.0" data-vol="14666443">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">FOGO</h2>
+      <span class="meta">0.0015340 · $14.7M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M sideways</div>
+    <div class="tp234"><span>1H +59</span><span>15M +16</span><span>ADX 40</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +59</span>
+    <span class="tp f">15M SIDE +16</span>
+    <span class="tp n">ADX 40/24</span>
+    <span class="tp n">ATR 2.30%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="idol" data-q="0.0" data-vol="52277160">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">IDOL</h2>
+      <span class="meta">0.02391 · $52.3M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +83</span><span>15M +66</span><span>ADX 35</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +83</span>
+    <span class="tp b">15M BULL +66</span>
+    <span class="tp n">ADX 35/32</span>
+    <span class="tp n">ATR 2.80%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="icnt" data-q="0.0" data-vol="67930704">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ICNT</h2>
+      <span class="meta">0.34330 · $67.9M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M sideways</div>
+    <div class="tp234"><span>1H +76</span><span>15M +49</span><span>ADX 37</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +76</span>
+    <span class="tp f">15M SIDE +49</span>
+    <span class="tp n">ADX 37/21</span>
+    <span class="tp n">ATR 1.70%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="jup" data-q="0.0" data-vol="12526351">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">JUP</h2>
+      <span class="meta">0.24890 · $12.5M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M sideways</div>
+    <div class="tp234"><span>1H +66</span><span>15M +46</span><span>ADX 29</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +66</span>
+    <span class="tp f">15M SIDE +46</span>
+    <span class="tp n">ADX 29/18</span>
+    <span class="tp n">ATR 0.81%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="marscoin" data-q="0.0" data-vol="23868526">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">MARSCOIN</h2>
+      <span class="meta">0.03429 · $23.9M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +76</span><span>15M +92</span><span>ADX 41</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +76</span>
+    <span class="tp b">15M BULL +92</span>
+    <span class="tp n">ADX 41/44</span>
+    <span class="tp n">ATR 2.41%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="lit" data-q="0.0" data-vol="52532712">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">LIT</h2>
+      <span class="meta">2.8574 · $52.5M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +79</span><span>15M +55</span><span>ADX 39</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +79</span>
+    <span class="tp b">15M BULL +55</span>
+    <span class="tp n">ADX 39/20</span>
+    <span class="tp n">ATR 0.96%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="met" data-q="0.0" data-vol="16203883">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">MET</h2>
+      <span class="meta">0.15510 · $16.2M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M sideways</div>
+    <div class="tp234"><span>1H -75</span><span>15M -51</span><span>ADX 43</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -75</span>
+    <span class="tp f">15M SIDE -51</span>
+    <span class="tp n">ADX 43/20</span>
+    <span class="tp n">ATR 1.12%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="mon" data-q="0.0" data-vol="11165526">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">MON</h2>
+      <span class="meta">0.0088300 · $11.2M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M bearish</div>
+    <div class="tp234"><span>1H -80</span><span>15M -85</span><span>ADX 26</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -80</span>
+    <span class="tp s">15M BEAR -85</span>
+    <span class="tp n">ADX 26/40</span>
+    <span class="tp n">ATR 1.06%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="paxg" data-q="0.0" data-vol="36324581">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">PAXG</h2>
+      <span class="meta">3,658.47 · $36.3M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M sideways</div>
+    <div class="tp234"><span>1H +54</span><span>15M +10</span><span>ADX 26</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +54</span>
+    <span class="tp f">15M SIDE +10</span>
+    <span class="tp n">ADX 26/30</span>
+    <span class="tp n">ATR 0.30%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="o" data-q="0.0" data-vol="161318510">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">O</h2>
+      <span class="meta">0.58590 · $161.3M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M bearish</div>
+    <div class="tp234"><span>1H -62</span><span>15M -81</span><span>ADX 19</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -62</span>
+    <span class="tp s">15M BEAR -81</span>
+    <span class="tp n">ADX 19/36</span>
+    <span class="tp n">ATR 2.90%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="pengu" data-q="0.0" data-vol="24658660">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">PENGU</h2>
+      <span class="meta">0.0043680 · $24.7M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +36</span><span>15M +49</span><span>ADX 25</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +36</span>
+    <span class="tp b">15M BULL +49</span>
+    <span class="tp n">ADX 25/20</span>
+    <span class="tp n">ATR 0.77%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="people" data-q="0.0" data-vol="14201884">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">PEOPLE</h2>
+      <span class="meta">0.0047880 · $14.2M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M bearish</div>
+    <div class="tp234"><span>1H -24</span><span>15M -35</span><span>ADX 18</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -24</span>
+    <span class="tp s">15M BEAR -35</span>
+    <span class="tp n">ADX 18/22</span>
+    <span class="tp n">ATR 0.73%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="portal" data-q="0.0" data-vol="63829807">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">PORTAL</h2>
+      <span class="meta">0.01393 · $63.8M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M sideways</div>
+    <div class="tp234"><span>1H -47</span><span>15M +2</span><span>ADX 18</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -47</span>
+    <span class="tp f">15M SIDE +2</span>
+    <span class="tp n">ADX 18/29</span>
+    <span class="tp n">ATR 2.89%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="qnt" data-q="0.0" data-vol="23436943">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">QNT</h2>
+      <span class="meta">137.9100 · $23.4M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M sideways</div>
+    <div class="tp234"><span>1H -72</span><span>15M +4</span><span>ADX 37</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -72</span>
+    <span class="tp f">15M SIDE +4</span>
+    <span class="tp n">ADX 37/23</span>
+    <span class="tp n">ATR 0.72%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="pons" data-q="0.0" data-vol="30389173">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">PONS</h2>
+      <span class="meta">0.12260 · $30.4M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +84</span><span>15M +77</span><span>ADX 36</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +84</span>
+    <span class="tp b">15M BULL +77</span>
+    <span class="tp n">ADX 36/42</span>
+    <span class="tp n">ATR 2.09%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="pump" data-q="0.0" data-vol="58723053">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">PUMP</h2>
+      <span class="meta">0.0026930 · $58.7M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +64</span><span>15M +67</span><span>ADX 20</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +64</span>
+    <span class="tp b">15M BULL +67</span>
+    <span class="tp n">ADX 20/24</span>
+    <span class="tp n">ATR 0.92%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="ssv" data-q="0.0" data-vol="30717067">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">SSV</h2>
+      <span class="meta">2.3460 · $30.7M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M sideways</div>
+    <div class="tp234"><span>1H -52</span><span>15M -55</span><span>ADX 19</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -52</span>
+    <span class="tp f">15M SIDE -55</span>
+    <span class="tp n">ADX 19/12</span>
+    <span class="tp n">ATR 1.30%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="space" data-q="0.0" data-vol="27025592">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">SPACE</h2>
+      <span class="meta">0.0054510 · $27.0M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +85</span><span>15M +67</span><span>ADX 42</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +85</span>
+    <span class="tp b">15M BULL +67</span>
+    <span class="tp n">ADX 42/21</span>
+    <span class="tp n">ATR 2.05%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="strk" data-q="0.0" data-vol="14297796">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">STRK</h2>
+      <span class="meta">0.02934 · $14.3M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M sideways</div>
+    <div class="tp234"><span>1H -64</span><span>15M -5</span><span>ADX 19</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -64</span>
+    <span class="tp f">15M SIDE -5</span>
+    <span class="tp n">ADX 19/17</span>
+    <span class="tp n">ATR 0.85%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="tao" data-q="0.0" data-vol="58979979">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">TAO</h2>
+      <span class="meta">186.5000 · $59.0M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +42</span><span>15M +58</span><span>ADX 24</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +42</span>
+    <span class="tp b">15M BULL +58</span>
+    <span class="tp n">ADX 24/20</span>
+    <span class="tp n">ATR 0.71%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="tia" data-q="0.0" data-vol="23475728">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">TIA</h2>
+      <span class="meta">0.33210 · $23.5M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M bearish</div>
+    <div class="tp234"><span>1H -41</span><span>15M -30</span><span>ADX 19</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -41</span>
+    <span class="tp s">15M BEAR -30</span>
+    <span class="tp n">ADX 19/18</span>
+    <span class="tp n">ATR 0.79%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="trump" data-q="0.0" data-vol="128280555">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">TRUMP</h2>
+      <span class="meta">0.71300 · $128.3M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M bearish</div>
+    <div class="tp234"><span>1H -75</span><span>15M -36</span><span>ADX 37</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -75</span>
+    <span class="tp s">15M BEAR -36</span>
+    <span class="tp n">ADX 37/21</span>
+    <span class="tp n">ATR 1.27%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="trx" data-q="0.0" data-vol="35768977">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">TRX</h2>
+      <span class="meta">0.29824 · $35.8M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M sideways</div>
+    <div class="tp234"><span>1H -46</span><span>15M -38</span><span>ADX 18</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -46</span>
+    <span class="tp f">15M SIDE -38</span>
+    <span class="tp n">ADX 18/24</span>
+    <span class="tp n">ATR 0.14%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="useless" data-q="0.0" data-vol="10239676">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">USELESS</h2>
+      <span class="meta">0.07494 · $10.2M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +67</span><span>15M +79</span><span>ADX 34</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +67</span>
+    <span class="tp b">15M BULL +79</span>
+    <span class="tp n">ADX 34/29</span>
+    <span class="tp n">ATR 1.35%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="wld" data-q="0.0" data-vol="67750487">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">WLD</h2>
+      <span class="meta">0.24460 · $67.8M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +34</span><span>15M +65</span><span>ADX 20</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +34</span>
+    <span class="tp b">15M BULL +65</span>
+    <span class="tp n">ADX 20/20</span>
+    <span class="tp n">ATR 0.74%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="wlfi" data-q="0.0" data-vol="200194070">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">WLFI</h2>
+      <span class="meta">0.01352 · $200.2M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M bearish</div>
+    <div class="tp234"><span>1H -85</span><span>15M -86</span><span>ADX 47</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -85</span>
+    <span class="tp s">15M BEAR -86</span>
+    <span class="tp n">ADX 47/47</span>
+    <span class="tp n">ATR 3.31%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="xlm" data-q="0.0" data-vol="28247802">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">XLM</h2>
+      <span class="meta">0.12260 · $28.2M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M sideways</div>
+    <div class="tp234"><span>1H -48</span><span>15M -0</span><span>ADX 23</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -48</span>
+    <span class="tp f">15M SIDE -0</span>
+    <span class="tp n">ADX 23/18</span>
+    <span class="tp n">ATR 0.54%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="xaut" data-q="0.0" data-vol="21909176">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">XAUT</h2>
+      <span class="meta">3,657.35 · $21.9M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M sideways</div>
+    <div class="tp234"><span>1H +56</span><span>15M +10</span><span>ADX 27</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +56</span>
+    <span class="tp f">15M SIDE +10</span>
+    <span class="tp n">ADX 27/29</span>
+    <span class="tp n">ATR 0.29%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="SHORT" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="xmr" data-q="0.0" data-vol="72137017">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">XMR</h2>
+      <span class="meta">410.6000 · $72.1M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ SHORT</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M sideways</div>
+    <div class="tp234"><span>1H -62</span><span>15M +4</span><span>ADX 20</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -62</span>
+    <span class="tp f">15M SIDE +4</span>
+    <span class="tp n">ADX 20/23</span>
+    <span class="tp n">ATR 0.70%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="zec" data-q="0.0" data-vol="1659142124">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ZEC</h2>
+      <span class="meta">768.5500 · $1.7B</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bullish</div>
+    <div class="tp234"><span>1H +60</span><span>15M +80</span><span>ADX 25</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +60</span>
+    <span class="tp b">15M BULL +80</span>
+    <span class="tp n">ADX 25/34</span>
+    <span class="tp n">ATR 1.39%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card long armed" data-side="LONG" data-state="ARMED"
+  data-grade="-" data-trig="NONE" data-sym="zro" data-q="0.0" data-vol="23941492">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ZRO</h2>
+      <span class="meta">1.1373 · $23.9M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side long">▲ LONG</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill long">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M sideways</div>
+    <div class="tp234"><span>1H +54</span><span>15M +54</span><span>ADX 27</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +54</span>
+    <span class="tp f">15M SIDE +54</span>
+    <span class="tp n">ADX 27/21</span>
+    <span class="tp n">ATR 1.04%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish — waiting for a 15M pullback or breakout</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="1000shib" data-q="0.0" data-vol="28700057">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">1000SHIB</h2>
+      <span class="meta">0.0036160 · $28.7M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M bullish</div>
+    <div class="tp234"><span>1H -38</span><span>15M +45</span><span>ADX 26</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -38</span>
+    <span class="tp b">15M BULL +45</span>
+    <span class="tp n">ADX 26/22</span>
+    <span class="tp n">ATR 0.61%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish but 15M bullish — conflicting, stand aside</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="ake" data-q="0.0" data-vol="85556098">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">AKE</h2>
+      <span class="meta">0.0009090 · $85.6M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -59</span><span>15M -61</span><span>ADX 12</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -59</span>
+    <span class="tp f">15M SIDE -61</span>
+    <span class="tp n">ADX 12/16</span>
+    <span class="tp n">ATR 2.15%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="ada" data-q="0.0" data-vol="115115564">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ADA</h2>
+      <span class="meta">0.14520 · $115.1M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M bullish</div>
+    <div class="tp234"><span>1H -39</span><span>15M +47</span><span>ADX 23</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -39</span>
+    <span class="tp b">15M BULL +47</span>
+    <span class="tp n">ADX 23/18</span>
+    <span class="tp n">ATR 0.64%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish but 15M bullish — conflicting, stand aside</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="ace" data-q="0.0" data-vol="39368358">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ACE</h2>
+      <span class="meta">0.07947 · $39.4M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bearish</div>
+    <div class="tp234"><span>1H +21</span><span>15M -49</span><span>ADX 20</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE +21</span>
+    <span class="tp s">15M BEAR -49</span>
+    <span class="tp n">ADX 20/22</span>
+    <span class="tp n">ATR 1.17%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="apt" data-q="0.0" data-vol="23483325">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">APT</h2>
+      <span class="meta">0.37980 · $23.5M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bullish</div>
+    <div class="tp234"><span>1H -7</span><span>15M +43</span><span>ADX 20</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -7</span>
+    <span class="tp b">15M BULL +43</span>
+    <span class="tp n">ADX 20/18</span>
+    <span class="tp n">ATR 0.72%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="arx" data-q="0.0" data-vol="13426284">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ARX</h2>
+      <span class="meta">0.17780 · $13.4M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bullish</div>
+    <div class="tp234"><span>1H +64</span><span>15M +72</span><span>ADX 42</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE +64</span>
+    <span class="tp b">15M BULL +72</span>
+    <span class="tp n">ADX 42/24</span>
+    <span class="tp n">ATR 1.21%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="aster" data-q="0.0" data-vol="22331591">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ASTER</h2>
+      <span class="meta">0.49480 · $22.3M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bearish</div>
+    <div class="tp234"><span>1H -45</span><span>15M -34</span><span>ADX 14</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -45</span>
+    <span class="tp s">15M BEAR -34</span>
+    <span class="tp n">ADX 14/21</span>
+    <span class="tp n">ATR 0.49%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="atom" data-q="0.0" data-vol="19409953">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ATOM</h2>
+      <span class="meta">1.1820 · $19.4M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H +2</span><span>15M +54</span><span>ADX 26</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE +2</span>
+    <span class="tp f">15M SIDE +54</span>
+    <span class="tp n">ADX 26/18</span>
+    <span class="tp n">ATR 0.71%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="bless" data-q="0.0" data-vol="52926456">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">BLESS</h2>
+      <span class="meta">0.01385 · $52.9M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -60</span><span>15M -13</span><span>ADX 16</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -60</span>
+    <span class="tp f">15M SIDE -13</span>
+    <span class="tp n">ADX 16/24</span>
+    <span class="tp n">ATR 2.26%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="crv" data-q="0.0" data-vol="16589201">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">CRV</h2>
+      <span class="meta">0.17040 · $16.6M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bullish</div>
+    <div class="tp234"><span>1H -10</span><span>15M +44</span><span>ADX 18</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -10</span>
+    <span class="tp b">15M BULL +44</span>
+    <span class="tp n">ADX 18/20</span>
+    <span class="tp n">ATR 0.75%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="cfg" data-q="0.0" data-vol="23945242">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">CFG</h2>
+      <span class="meta">0.05722 · $23.9M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bearish</div>
+    <div class="tp234"><span>1H -15</span><span>15M -56</span><span>ADX 18</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -15</span>
+    <span class="tp s">15M BEAR -56</span>
+    <span class="tp n">ADX 18/30</span>
+    <span class="tp n">ATR 1.35%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="etc" data-q="0.0" data-vol="13630981">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ETC</h2>
+      <span class="meta">5.7750 · $13.6M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M bullish</div>
+    <div class="tp234"><span>1H -32</span><span>15M +50</span><span>ADX 25</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -32</span>
+    <span class="tp b">15M BULL +50</span>
+    <span class="tp n">ADX 25/22</span>
+    <span class="tp n">ATR 0.48%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish but 15M bullish — conflicting, stand aside</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="ena" data-q="0.0" data-vol="139826038">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ENA</h2>
+      <span class="meta">0.10089 · $139.8M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -40</span><span>15M +13</span><span>ADX 16</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -40</span>
+    <span class="tp f">15M SIDE +13</span>
+    <span class="tp n">ADX 16/21</span>
+    <span class="tp n">ATR 0.97%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="ethfi" data-q="0.0" data-vol="17363200">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ETHFI</h2>
+      <span class="meta">0.42220 · $17.4M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bearish, 15M bullish</div>
+    <div class="tp234"><span>1H -30</span><span>15M +46</span><span>ADX 19</span></div>
+  <div class="trendrow">
+    <span class="tp s">1H BEAR -30</span>
+    <span class="tp b">15M BULL +46</span>
+    <span class="tp n">ADX 19/22</span>
+    <span class="tp n">ATR 0.91%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bearish but 15M bullish — conflicting, stand aside</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="eth" data-q="0.0" data-vol="6778705985">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ETH</h2>
+      <span class="meta">1,673.36 · $6.8B</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bullish</div>
+    <div class="tp234"><span>1H -3</span><span>15M +50</span><span>ADX 18</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -3</span>
+    <span class="tp b">15M BULL +50</span>
+    <span class="tp n">ADX 18/20</span>
+    <span class="tp n">ATR 0.59%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="fet" data-q="0.0" data-vol="28421378">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">FET</h2>
+      <span class="meta">0.12560 · $28.4M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bullish</div>
+    <div class="tp234"><span>1H +49</span><span>15M +62</span><span>ADX 14</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE +49</span>
+    <span class="tp b">15M BULL +62</span>
+    <span class="tp n">ADX 14/18</span>
+    <span class="tp n">ATR 0.93%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="fil" data-q="0.0" data-vol="52968808">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">FIL</h2>
+      <span class="meta">0.52010 · $53.0M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bullish</div>
+    <div class="tp234"><span>1H +2</span><span>15M +48</span><span>ADX 19</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE +2</span>
+    <span class="tp b">15M BULL +48</span>
+    <span class="tp n">ADX 19/18</span>
+    <span class="tp n">ATR 0.75%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="hbar" data-q="0.0" data-vol="16404895">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">HBAR</h2>
+      <span class="meta">0.05201 · $16.4M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -18</span><span>15M -2</span><span>ADX 23</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -18</span>
+    <span class="tp f">15M SIDE -2</span>
+    <span class="tp n">ADX 23/20</span>
+    <span class="tp n">ATR 0.60%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="hei" data-q="0.0" data-vol="12258457">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">HEI</h2>
+      <span class="meta">0.08160 · $12.3M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H +22</span><span>15M -38</span><span>ADX 16</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE +22</span>
+    <span class="tp f">15M SIDE -38</span>
+    <span class="tp n">ADX 16/13</span>
+    <span class="tp n">ATR 1.08%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="icp" data-q="0.0" data-vol="18199400">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ICP</h2>
+      <span class="meta">1.9380 · $18.2M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bullish</div>
+    <div class="tp234"><span>1H -7</span><span>15M +45</span><span>ADX 18</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -7</span>
+    <span class="tp b">15M BULL +45</span>
+    <span class="tp n">ADX 18/22</span>
+    <span class="tp n">ATR 0.62%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="inj" data-q="0.0" data-vol="47343607">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">INJ</h2>
+      <span class="meta">6.1240 · $47.3M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -24</span><span>15M -6</span><span>ADX 16</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -24</span>
+    <span class="tp f">15M SIDE -6</span>
+    <span class="tp n">ADX 16/18</span>
+    <span class="tp n">ATR 0.80%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="jct" data-q="0.0" data-vol="16776324">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">JCT</h2>
+      <span class="meta">0.0015830 · $16.8M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H +46</span><span>15M -27</span><span>ADX 27</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE +46</span>
+    <span class="tp f">15M SIDE -27</span>
+    <span class="tp n">ADX 27/17</span>
+    <span class="tp n">ATR 1.31%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="lab" data-q="0.0" data-vol="68318841">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">LAB</h2>
+      <span class="meta">0.03367 · $68.3M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bearish</div>
+    <div class="tp234"><span>1H +12</span><span>15M -72</span><span>ADX 19</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE +12</span>
+    <span class="tp s">15M BEAR -72</span>
+    <span class="tp n">ADX 19/34</span>
+    <span class="tp n">ATR 1.48%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="init" data-q="0.0" data-vol="63174585">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">INIT</h2>
+      <span class="meta">0.08994 · $63.2M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -16</span><span>15M -57</span><span>ADX 19</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -16</span>
+    <span class="tp f">15M SIDE -57</span>
+    <span class="tp n">ADX 19/11</span>
+    <span class="tp n">ATR 1.24%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="ldo" data-q="0.0" data-vol="30064842">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">LDO</h2>
+      <span class="meta">0.23400 · $30.1M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -54</span><span>15M -5</span><span>ADX 16</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -54</span>
+    <span class="tp f">15M SIDE -5</span>
+    <span class="tp n">ADX 16/23</span>
+    <span class="tp n">ATR 0.76%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="lista" data-q="0.0" data-vol="44789084">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">LISTA</h2>
+      <span class="meta">0.10149 · $44.8M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bullish</div>
+    <div class="tp234"><span>1H +18</span><span>15M +88</span><span>ADX 24</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE +18</span>
+    <span class="tp b">15M BULL +88</span>
+    <span class="tp n">ADX 24/31</span>
+    <span class="tp n">ATR 1.47%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="ltc" data-q="0.0" data-vol="47861952">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">LTC</h2>
+      <span class="meta">43.6800 · $47.9M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -7</span><span>15M -30</span><span>ADX 17</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -7</span>
+    <span class="tp f">15M SIDE -30</span>
+    <span class="tp n">ADX 17/18</span>
+    <span class="tp n">ATR 0.56%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="link" data-q="0.0" data-vol="129840143">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">LINK</h2>
+      <span class="meta">9.1920 · $129.8M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -8</span><span>15M -4</span><span>ADX 21</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -8</span>
+    <span class="tp f">15M SIDE -4</span>
+    <span class="tp n">ADX 21/21</span>
+    <span class="tp n">ATR 0.60%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="near" data-q="0.0" data-vol="237328189">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">NEAR</h2>
+      <span class="meta">2.9920 · $237.3M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -3</span><span>15M +49</span><span>ADX 20</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -3</span>
+    <span class="tp f">15M SIDE +49</span>
+    <span class="tp n">ADX 20/17</span>
+    <span class="tp n">ATR 0.90%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="night" data-q="0.0" data-vol="41836605">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">NIGHT</h2>
+      <span class="meta">0.05275 · $41.8M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bearish</div>
+    <div class="tp234"><span>1H -4</span><span>15M -67</span><span>ADX 21</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -4</span>
+    <span class="tp s">15M BEAR -67</span>
+    <span class="tp n">ADX 21/29</span>
+    <span class="tp n">ATR 0.94%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="ondo" data-q="0.0" data-vol="52039240">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ONDO</h2>
+      <span class="meta">0.27750 · $52.0M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -16</span><span>15M -0</span><span>ADX 17</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -16</span>
+    <span class="tp f">15M SIDE -0</span>
+    <span class="tp n">ADX 17/20</span>
+    <span class="tp n">ATR 0.73%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="mmt" data-q="0.0" data-vol="99554612">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">MMT</h2>
+      <span class="meta">0.13010 · $99.6M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bearish</div>
+    <div class="tp234"><span>1H -15</span><span>15M -72</span><span>ADX 18</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -15</span>
+    <span class="tp s">15M BEAR -72</span>
+    <span class="tp n">ADX 18/28</span>
+    <span class="tp n">ATR 1.66%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="op" data-q="0.0" data-vol="38049535">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">OP</h2>
+      <span class="meta">0.06916 · $38.0M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bearish</div>
+    <div class="tp234"><span>1H +22</span><span>15M -42</span><span>ADX 39</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE +22</span>
+    <span class="tp s">15M BEAR -42</span>
+    <span class="tp n">ADX 39/30</span>
+    <span class="tp n">ATR 0.91%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="parti" data-q="0.0" data-vol="64056371">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">PARTI</h2>
+      <span class="meta">0.03986 · $64.1M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H +25</span><span>15M -42</span><span>ADX 15</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE +25</span>
+    <span class="tp f">15M SIDE -42</span>
+    <span class="tp n">ADX 15/19</span>
+    <span class="tp n">ATR 1.18%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="pieverse" data-q="0.0" data-vol="51036850">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">PIEVERSE</h2>
+      <span class="meta">3.7553 · $51.0M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -7</span><span>15M -60</span><span>ADX 6</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -7</span>
+    <span class="tp f">15M SIDE -60</span>
+    <span class="tp n">ADX 6/11</span>
+    <span class="tp n">ATR 1.04%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="rif" data-q="0.0" data-vol="10733649">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">RIF</h2>
+      <span class="meta">0.03471 · $10.7M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bearish</div>
+    <div class="tp234"><span>1H -20</span><span>15M -52</span><span>ADX 19</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -20</span>
+    <span class="tp s">15M BEAR -52</span>
+    <span class="tp n">ADX 19/20</span>
+    <span class="tp n">ATR 1.08%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="robo" data-q="0.0" data-vol="99590653">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">ROBO</h2>
+      <span class="meta">0.0037640 · $99.6M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H bullish, 15M bearish</div>
+    <div class="tp234"><span>1H +63</span><span>15M -48</span><span>ADX 54</span></div>
+  <div class="trendrow">
+    <span class="tp b">1H BULL +63</span>
+    <span class="tp s">15M BEAR -48</span>
+    <span class="tp n">ADX 54/22</span>
+    <span class="tp n">ATR 3.78%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H bullish but 15M bearish — conflicting, stand aside</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="sent" data-q="0.0" data-vol="19831856">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">SENT</h2>
+      <span class="meta">0.02434 · $19.8M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -13</span><span>15M +1</span><span>ADX 19</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -13</span>
+    <span class="tp f">15M SIDE +1</span>
+    <span class="tp n">ADX 19/15</span>
+    <span class="tp n">ATR 1.24%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="sei" data-q="0.0" data-vol="26893398">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">SEI</h2>
+      <span class="meta">0.03699 · $26.9M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bearish</div>
+    <div class="tp234"><span>1H -34</span><span>15M -50</span><span>ADX 16</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -34</span>
+    <span class="tp s">15M BEAR -50</span>
+    <span class="tp n">ADX 16/23</span>
+    <span class="tp n">ATR 0.97%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="sky" data-q="0.0" data-vol="15040707">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">SKY</h2>
+      <span class="meta">0.04698 · $15.0M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -22</span><span>15M +39</span><span>ADX 16</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -22</span>
+    <span class="tp f">15M SIDE +39</span>
+    <span class="tp n">ADX 16/15</span>
+    <span class="tp n">ATR 0.80%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="sui" data-q="0.0" data-vol="101208554">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">SUI</h2>
+      <span class="meta">0.65950 · $101.2M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -13</span><span>15M +7</span><span>ADX 24</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -13</span>
+    <span class="tp f">15M SIDE +7</span>
+    <span class="tp n">ADX 24/18</span>
+    <span class="tp n">ATR 0.65%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="tag" data-q="0.0" data-vol="145349592">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">TAG</h2>
+      <span class="meta">0.0005971 · $145.3M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bullish</div>
+    <div class="tp234"><span>1H -1</span><span>15M +36</span><span>ADX 30</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -1</span>
+    <span class="tp b">15M BULL +36</span>
+    <span class="tp n">ADX 30/33</span>
+    <span class="tp n">ATR 2.80%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="the" data-q="0.0" data-vol="96235527">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">THE</h2>
+      <span class="meta">0.02961 · $96.2M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H +16</span><span>15M +4</span><span>ADX 34</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE +16</span>
+    <span class="tp f">15M SIDE +4</span>
+    <span class="tp n">ADX 34/32</span>
+    <span class="tp n">ATR 2.00%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="uni" data-q="0.0" data-vol="106246311">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">UNI</h2>
+      <span class="meta">4.6760 · $106.2M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -46</span><span>15M +7</span><span>ADX 18</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -46</span>
+    <span class="tp f">15M SIDE +7</span>
+    <span class="tp n">ADX 18/20</span>
+    <span class="tp n">ATR 0.81%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="vvv" data-q="0.0" data-vol="35944327">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">VVV</h2>
+      <span class="meta">25.5230 · $35.9M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M sideways</div>
+    <div class="tp234"><span>1H -6</span><span>15M -5</span><span>ADX 14</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -6</span>
+    <span class="tp f">15M SIDE -5</span>
+    <span class="tp n">ADX 14/15</span>
+    <span class="tp n">ATR 1.03%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="xpl" data-q="0.0" data-vol="10693928">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">XPL</h2>
+      <span class="meta">0.04615 · $10.7M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bullish</div>
+    <div class="tp234"><span>1H -10</span><span>15M +42</span><span>ADX 15</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -10</span>
+    <span class="tp b">15M BULL +42</span>
+    <span class="tp n">ADX 15/21</span>
+    <span class="tp n">ATR 0.68%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<article class="card short armed" data-side="NONE" data-state="NO_TREND"
+  data-grade="-" data-trig="NONE" data-sym="xrp" data-q="0.0" data-vol="524014328">
+  <div class="chead">
+    <div class="lhs">
+      <h2 class="sym">XRP</h2>
+      <span class="meta">0.94450 · $524.0M</span>
+    </div>
+    <div class="rhs">
+      <span class="grade g-">-</span>
+      <span class="side short">▼ NONE</span>
+    </div>
+  </div>
+  <div class="statebar">
+    <span class="stpill short">○ ARMED</span>
+    <span class="trig">no trigger</span>
+    <span class="q">Q 0</span>
+  </div>
+  
+    <div class="waiting"><span class="wdot"></span>Waiting for 15M trigger · 1H sideways, 15M bullish</div>
+    <div class="tp234"><span>1H -5</span><span>15M +44</span><span>ADX 21</span></div>
+  <div class="trendrow">
+    <span class="tp f">1H SIDE -5</span>
+    <span class="tp b">15M BULL +44</span>
+    <span class="tp n">ADX 21/20</span>
+    <span class="tp n">ATR 0.55%</span>
+  </div>
+  <details class="why"><summary>Why this signal</summary>
+    <ul class="rs"><li>1H is SIDEWAYS / vetoed — no directional edge</li></ul>
+    
+  </details>
+</article>
+<div id="empty" class="hidden">No signals match this filter.<br><span style="font-size:11px">Try LIVE or ALL.</span></div>
+</main>
+
+<footer>
+<b>How a signal is built.</b> The 1H filter must be BULLISH or BEARISH — sideways or vetoed pairs never produce a signal, and a direct 1H/15M conflict is skipped rather than traded counter-trend.<br>
+<b>Triggers (15M).</b> PULLBACK = price dipped below EMA20 and reclaimed it. BREAKOUT = close beyond the prior 20-bar high/low. RECLAIM = price regained or lost EMA50. No trigger means ARMED, not tradeable.<br>
+<b>Risk.</b> Stop = entry ∓ 1.5 × ATR(14) on the 15M. Targets at 1R / 2R / 3R. Size is solved so a stop-out costs exactly 1% of the account, whatever the coin's price or volatility.<br>
+<b>Grade.</b> 1H score (40) + 1H ADX (20) + 15M score (25) + payoff (15), penalised for chop and wide stops. A stop wider than 4% of price is capped at C.<br>
+<b>Read this first.</b> Mechanical readings of price structure at one moment — not predictions. No funding, news or correlation adjustment. Several live signals are often the same macro move across correlated alts, so <b>total risk</b> is the portfolio number that matters. Not financial advice.
+</footer>
+
+<nav class="tabs">
+  <a href="signals_mobile.html" class="on"><span class="ic">◆</span>Signals</a>
+  <a href="trend_mobile.html"><span class="ic">▤</span>Trend</a>
+</nav>
+
+<script>
+const list = document.getElementById('list');
+const cards = [...list.querySelectorAll('.card')];
+let F = 'live', Q = '';
+
+function apply(){
+  let n = 0;
+  cards.forEach(c => {
+    const st = c.dataset.state, side = c.dataset.side, g = c.dataset.grade,
+          tr = (c.dataset.trig || '').toLowerCase(), sym = c.dataset.sym;
+    let ok = true;
+    if (F === 'live') ok = st === 'TRIGGERED';
+    else if (F === 'armed') ok = st === 'ARMED';
+    else if (F === 'A') ok = st === 'TRIGGERED' && g === 'A';
+    else if (F === 'AB') ok = st === 'TRIGGERED' && (g === 'A' || g === 'B');
+    else if (F === 'breakout') ok = st === 'TRIGGERED' && tr === 'breakout';
+    else if (F === 'pullback') ok = st === 'TRIGGERED' && tr === 'pullback';
+    else if (F === 'reclaim') ok = st === 'TRIGGERED' && tr === 'reclaim';
+    if (ok && Q) ok = sym.includes(Q);
+    c.classList.toggle('hidden', !ok);
+    if (ok) n++;
+  });
+  document.getElementById('empty').classList.toggle('hidden', n > 0);
+}
+
+document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.chip').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  F = b.dataset.f;
+  apply();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}));
+
+const qi = document.getElementById('q');
+qi.addEventListener('input', e => { Q = e.target.value.toLowerCase().trim(); apply(); });
+
+apply();
+</script>
+</body></html>
