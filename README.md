@@ -113,6 +113,27 @@ python3 monitor.py --json               # machine-readable output
 Open `crypto_trend_filter_all.html` (trend filter) and `signal_engine_dashboard.html`
 (entries, stops, targets, sizing) in a browser after running `refresh.sh`.
 
+### On a phone
+
+`refresh.sh` also builds a **mobile-first** set of pages:
+
+| File | Purpose |
+| --- | --- |
+| `index_mobile.html` | Launcher — two big tiles into the pages below |
+| `signals_mobile.html` | Signal cards: stop / entry / TP1 big, size + risk, tap-to-expand reasoning |
+| `trend_mobile.html` | All 522 pairs, 1H + 15M score bars per card |
+
+Open `index_mobile.html` on your phone, then **Share → Add to Home Screen**
+(Safari) or **⋮ → Add to Home screen** (Chrome). It launches fullscreen with no
+browser chrome, and the bottom tab bar switches between Signals and Trend.
+
+Mobile-specific behaviour: horizontal scrolling filter rails, 36–40px tap targets,
+sticky header, bottom tab bar, `safe-area-inset` padding for notched phones, and
+no horizontal overflow down to 360px. Below 560px the layout is a single column;
+above it, cards fall into a 2–3 column grid.
+
+To rebuild only the desktop pages: `./refresh.sh 10000000 --desktop-only`.
+
 ### Single pair from Python
 
 ```python
@@ -140,7 +161,10 @@ print(json.loads(to_json(r)))
 | `build_live.py` | Rescan the full universe from live data → JSON |
 | `build_all.py` | Render the scan JSON → dashboard HTML |
 | | `build_signals.py` | Render the signal dashboard |
-| `refresh.sh` | Scan everything → rebuild both dashboards |
+| `build_trend_mobile.py` | Render the scan JSON → mobile trend dashboard |
+| `build_signals_mobile.py` | Render the signal JSON → mobile signal dashboard |
+| `index_mobile.html` | Mobile launcher page (source; copied to `index.html` by `refresh.sh`) |
+| `refresh.sh` | Scan everything → rebuild all dashboards |
 
 Generated HTML snapshots are gitignored — rebuild with `./refresh.sh`.
 

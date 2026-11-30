@@ -23,3 +23,9 @@ crypto_trend_filter_all.html
 
 # Generated signal dashboard (rebuild with ./refresh.sh)
 signal_engine_dashboard.html
+
+# Generated mobile dashboards (rebuild with ./refresh.sh)
+index.html
+index_mobile.html
+trend_mobile.html
+signals_mobile.html
