@@ -49,6 +49,55 @@ as an aligned signal; everything else is treated as a wait or a counter-trend pu
 
 ---
 
+## Signal engine
+
+The trend filter answers *which way*. The signal engine answers *where do I get in,
+where is my stop, and where do I take profit*.
+
+A signal requires the **1H filter to confirm a trend** — SIDEWAYS or vetoed pairs
+never produce signals, and a 1H/15M conflict is skipped rather than traded
+counter-trend. The **15M supplies the entry trigger**:
+
+| Trigger | Condition |
+| --- | --- |
+| `PULLBACK` | Previous bar closed below EMA20, current bar closed back above it |
+| `BREAKOUT` | Close beyond the prior 20-bar high (long) or low (short) |
+| `RECLAIM` | Price regained (long) or lost (short) EMA50 |
+
+If no trigger fires the pair is **ARMED** — trending but not yet tradeable.
+
+### Risk model
+
+All distances scale with each coin's own volatility:
+
+```
+stop   = entry ∓ 1.5 × ATR(14) on the 15M
+TP1/TP2/TP3 = entry ± 1R / 2R / 3R
+size  = (account × risk%) ÷ |entry − stop|
+```
+
+Position size is solved so a stop-out always costs exactly the configured risk
+percentage, whatever the coin's price or volatility.
+
+### Quality grade
+
+Blends 1H score (40), 1H ADX (20), 15M score (25) and payoff (15), then penalises
+chop and wide stops. A stop wider than 4% of price is capped at grade C — a setup
+you cannot size tightly is not a good setup.
+
+### Sanity check
+
+`backtest_signals.py` replays the trigger logic over recent history to confirm it
+reaches TP1 before the stop more often than not. Across eight large pairs the
+long side wins 52–86% of resolved trades on 1R targets.
+
+This is a rough check, not a rigorous backtest — it approximates 1H regime with an
+EMA proxy rather than the full factor score, ignores fees, funding and slippage,
+and covers a limited window. Treat it as evidence the logic is not noise, not as a
+performance claim.
+
+---
+
 ## Quick start
 
 ```bash
@@ -61,7 +110,8 @@ python3 monitor.py --min-vol 10000000   # only $10M+ 24h turnover
 python3 monitor.py --json               # machine-readable output
 ```
 
-Open `crypto_trend_filter_all.html` in a browser after running `refresh.sh`.
+Open `crypto_trend_filter_all.html` (trend filter) and `signal_engine_dashboard.html`
+(entries, stops, targets, sizing) in a browser after running `refresh.sh`.
 
 ### Single pair from Python
 
@@ -84,11 +134,27 @@ print(json.loads(to_json(r)))
 | --- | --- |
 | `trend_engine.py` | Core engine — indicators, scoring, veto logic, parallel batch scan |
 | `monitor.py` | Live CLI monitor (interval refresh, JSON output, volume filters) |
+| `signal_engine.py` | Signal layer — triggers, ATR stops, R-multiple targets, position sizing, grading |
+| `signal_monitor.py` | Live signal CLI (same options as the trend monitor) |
+| `backtest_signals.py` | Historical sanity check of the trigger logic |
 | `build_live.py` | Rescan the full universe from live data → JSON |
 | `build_all.py` | Render the scan JSON → dashboard HTML |
-| `refresh.sh` | `build_live.py` + `build_all.py` in one step |
+| | `build_signals.py` | Render the signal dashboard |
+| `refresh.sh` | Scan everything → rebuild both dashboards |
 
 Generated HTML snapshots are gitignored — rebuild with `./refresh.sh`.
+
+---
+
+## Signal dashboard
+
+`signal_engine_dashboard.html` shows actionable signals with full risk levels.
+
+- Summary tiles: live signals, long/short split, armed count, grade A/B count, total risk
+- Filters: live / all / long / short / grade A / grade A+B / breakout / pullback
+- Per-card: entry, stop, TP1–TP3, position size, notional, risk amount, R:R
+- Progress bar showing how far price has moved from entry toward TP1
+- Expandable "Why this signal" with the reasoning and any warnings
 
 ---
 

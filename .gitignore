@@ -20,3 +20,6 @@ crypto_trend_filter_all.html
 
 # WorkBuddy internal project data
 .codebuddy/
+
+# Generated signal dashboard (rebuild with ./refresh.sh)
+signal_engine_dashboard.html
