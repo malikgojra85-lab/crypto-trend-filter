@@ -115,22 +115,35 @@ Open `crypto_trend_filter_all.html` (trend filter) and `signal_engine_dashboard.
 
 ### On a phone
 
-`refresh.sh` also builds a **mobile-first** set of pages:
+**Live URL:** **https://malikgojra85-lab.github.io/crypto-trend-filter/**
 
-| File | Purpose |
+That is a permanent address that works on any network — no server needed. Open it
+on your phone, then **Share → Add to Home Screen** (Safari) or **⋮ → Add to Home
+screen** (Chrome). It then launches fullscreen with no browser chrome, and the
+bottom tab bar switches between Signals and Trend.
+
+| URL | Page |
 | --- | --- |
-| `index_mobile.html` | Launcher — two big tiles into the pages below |
-| `signals_mobile.html` | Signal cards: stop / entry / TP1 big, size + risk, tap-to-expand reasoning |
-| `trend_mobile.html` | All 522 pairs, 1H + 15M score bars per card |
+| `/` | Launcher — two big tiles into the pages below |
+| `/signals_mobile.html` | Signal cards: stop / entry / TP1 big, size + risk, tap-to-expand reasoning |
+| `/trend_mobile.html` | All 522 pairs, 1H + 15M score bars per card |
 
-Open `index_mobile.html` on your phone, then **Share → Add to Home Screen**
-(Safari) or **⋮ → Add to Home screen** (Chrome). It launches fullscreen with no
-browser chrome, and the bottom tab bar switches between Signals and Trend.
+`refresh.sh` also builds a **mobile-first** set of pages locally:
 
 Mobile-specific behaviour: horizontal scrolling filter rails, 36–40px tap targets,
 sticky header, bottom tab bar, `safe-area-inset` padding for notched phones, and
 no horizontal overflow down to 360px. Below 560px the layout is a single column;
 above it, cards fall into a 2–3 column grid.
+
+### Keeping the published site fresh
+
+```bash
+./refresh.sh 10000000 --publish
+```
+
+Scans live data, rebuilds every dashboard, copies them into `docs/`, and pushes.
+GitHub Pages redeploys in about a minute. Plain `./refresh.sh` only writes local
+files; `--publish` is what updates the public URL.
 
 To rebuild only the desktop pages: `./refresh.sh 10000000 --desktop-only`.
 
@@ -164,7 +177,8 @@ print(json.loads(to_json(r)))
 | `build_trend_mobile.py` | Render the scan JSON → mobile trend dashboard |
 | `build_signals_mobile.py` | Render the signal JSON → mobile signal dashboard |
 | `index_mobile.html` | Mobile launcher page (source; copied to `index.html` by `refresh.sh`) |
-| `refresh.sh` | Scan everything → rebuild all dashboards |
+| `docs/` | Committed copy of the dashboards — this is what GitHub Pages serves |
+| `refresh.sh` | Scan everything → rebuild all dashboards (`--publish` also pushes) |
 
 Generated HTML snapshots are gitignored — rebuild with `./refresh.sh`.
 
