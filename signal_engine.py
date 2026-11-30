@@ -50,6 +50,7 @@ R_MULTIPLES = (1.0, 2.0, 3.0)
 RISK_PCT = 1.0            # % of account risked per trade
 ACCOUNT = 10_000.0
 MAX_SIGNAL_AGE_BARS = 8   # 15M bars before an armed signal expires
+RECLAIM_MIN_PCT = 0.25    # min % beyond EMA50 for a RECLAIM to count
 
 
 @dataclass
@@ -79,6 +80,13 @@ class TradeSignal:
     reasons: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
     bar_time: str = ""
+    # --- lifecycle (added when signals began tracking their own outcome) ---
+    status: str = ""         # LIVE / STOPPED / TP1 / TARGET / EXPIRED
+    status_note: str = ""    # human-readable reason for the status
+    exit_price: float = 0.0
+    pnl_r: float = 0.0       # realised R multiple (negative = stopped out)
+    bars_held: int = 0
+    closed_at: str = ""
 
 
 def _grade(quality: float, risk_pct: float = 0.0) -> str:
@@ -149,9 +157,14 @@ def _trigger_long(df: pd.DataFrame, i: int = -1, lookback: int = 6) -> tuple:
                              if df["close"].iloc[i - k] < e20.iloc[i - k]), 1))
         return "PULLBACK", f"closed back above EMA20 after dipping below it ({depth}b)"
 
-    # RECLAIM: was below EMA50, now above
+    # RECLAIM: was below EMA50, now above.
+    # A bare wick through the average is not a reclaim — price must have
+    # closed a meaningful distance above EMA50, otherwise every choppy
+    # crossing of a moving average would fire a signal.
     if df["close"].iloc[i - 1] < e50.iloc[i - 1] and price > e50.iloc[i]:
-        return "RECLAIM", "reclaimed EMA50"
+        if price < e50.iloc[i] * (1 + RECLAIM_MIN_PCT / 100):
+            return "NONE", ""
+        return "RECLAIM", f"reclaimed EMA50 ({price:.6g} vs {e50.iloc[i]:.6g})"
 
     return "NONE", ""
 
@@ -174,10 +187,112 @@ def _trigger_short(df: pd.DataFrame, i: int = -1, lookback: int = 6) -> tuple:
                              if df["close"].iloc[i - k] > e20.iloc[i - k]), 1))
         return "PULLBACK", f"closed back below EMA20 after rallying above it ({depth}b)"
 
+    # RECLAIM (short): was above EMA50, now below. Same wick filter as above.
     if df["close"].iloc[i - 1] > e50.iloc[i - 1] and price < e50.iloc[i]:
-        return "RECLAIM", "lost EMA50"
+        if price > e50.iloc[i] * (1 - RECLAIM_MIN_PCT / 100):
+            return "NONE", ""
+        return "RECLAIM", f"lost EMA50 ({price:.6g} vs {e50.iloc[i]:.6g})"
 
     return "NONE", ""
+
+
+def _track_outcome(sig: TradeSignal, d15: pd.DataFrame) -> TradeSignal:
+    """Walk forward from the signal bar and decide what happened to it.
+
+    Without this a signal stays "open" forever — the card never resolves,
+    so a setup that already blew through its stop still looks live.
+
+    Resolution uses only CLOSED candles and is checked in this order:
+      1. stop hit  -> STOPPED   (worst case first: assume the stop filled)
+      2. TP1/TP2/TP3 hit -> TP1 / TARGET
+      3. still inside the range -> IN_POSITION (open, tracking)
+      4. aged out without resolving -> EXPIRED
+
+    If a single bar touches both the stop and a target, the stop wins —
+    intrabar path is unknown, so the conservative assumption applies.
+    """
+    if not sig.targets or sig.entry <= 0 or sig.stop <= 0:
+        return sig
+
+    long = sig.side == "LONG"
+    entry, stop = sig.entry, sig.stop
+    tp1, tp3 = sig.targets[0], sig.targets[-1]
+    risk = abs(entry - stop)
+    if risk <= 0:
+        return sig
+
+    # Bars strictly after the signal bar.
+    after = d15.iloc[1:]
+    sig.bars_held = 0
+
+    for _, row in after.iterrows():
+        sig.bars_held += 1
+        hi, lo = float(row["high"]), float(row["low"])
+
+        if long:
+            stop_hit = lo <= stop
+            tp_hit = hi >= tp1
+        else:
+            stop_hit = hi >= stop
+            tp_hit = lo <= tp1
+
+        if stop_hit:
+            sig.status = "STOPPED"
+            sig.exit_price = stop
+            sig.pnl_r = -1.0
+            sig.status_note = f"stop hit at {stop:.6g}"
+            sig.state = "STOPPED"
+            sig.warnings.insert(0, f"STOPPED OUT — closed {sig.bars_held} bar(s) after entry")
+            return sig
+
+        if tp_hit:
+            # Which target did we reach?
+            reached = 1.0
+            for idx, t in enumerate(sig.targets):
+                if long and hi >= t:
+                    reached = idx + 1
+                elif not long and lo <= t:
+                    reached = idx + 1
+            sig.exit_price = sig.targets[reached - 1]
+            sig.pnl_r = reached
+            sig.status = "TARGET" if reached >= len(sig.targets) else f"TP{reached}"
+            sig.status_note = f"{sig.status} at {sig.exit_price:.6g} ({reached}R)"
+            sig.state = "TARGET"
+            sig.warnings.insert(0, f"{sig.status} HIT — closed {sig.bars_held} bar(s) after entry")
+            return sig
+
+        # Still inside the range — keep tracking.
+        close = float(row["close"])
+        if long:
+            if close <= stop:
+                sig.status = "STOPPED"; sig.exit_price = close; sig.pnl_r = -1.0
+            elif close >= tp3:
+                sig.status = "TARGET"; sig.exit_price = close; sig.pnl_r = len(sig.targets)
+            else:
+                sig.status = "IN_POSITION"
+                sig.state = "IN_POSITION"
+                continue
+        else:
+            if close >= stop:
+                sig.status = "STOPPED"; sig.exit_price = close; sig.pnl_r = -1.0
+            elif close <= tp3:
+                sig.status = "TARGET"; sig.exit_price = close; sig.pnl_r = len(sig.targets)
+            else:
+                sig.status = "IN_POSITION"
+                sig.state = "IN_POSITION"
+                continue
+        sig.state = sig.status
+        sig.status_note = f"{sig.status} at {sig.exit_price:.6g}"
+        sig.warnings.insert(0, f"{sig.status} — closed {sig.bars_held} bar(s) after entry")
+        return sig
+
+    # Never resolved.
+    sig.status = "EXPIRED"
+    sig.status_note = f"no target or stop hit within {sig.bars_held} bars"
+    sig.state = "EXPIRED"
+    sig.pnl_r = 0.0
+    sig.warnings.insert(0, "EXPIRED — neither target nor stop reached")
+    return sig
 
 
 def build_signal(symbol: str, account: float = ACCOUNT, risk_pct: float = RISK_PCT,

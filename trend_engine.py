@@ -61,8 +61,16 @@ def list_futures_symbols(min_quote_volume: float = 0.0) -> list:
 # ----------------------------------------------------------------------------
 # Data layer
 # ----------------------------------------------------------------------------
-def fetch_klines(symbol: str, interval: str, limit: int = 500) -> pd.DataFrame:
-    """Fetch OHLCV candles from Binance (futures if USE_FUTURES else spot)."""
+def fetch_klines(symbol: str, interval: str, limit: int = 500,
+                 drop_incomplete: bool = True) -> pd.DataFrame:
+    """Fetch OHLCV candles from Binance (futures if USE_FUTURES else spot).
+
+    Binance returns the *still-forming* candle as the final element of the
+    klines array. Its close is a live tick that can still move, so any
+    indicator or trigger evaluated on it is not reproducible and the "close"
+    it produces may never exist. By default that bar is dropped so every
+    reading is based on a candle that has actually closed.
+    """
     q = urllib.parse.urlencode({"symbol": symbol, "interval": interval, "limit": limit})
     url = f"{_base()}/klines?{q}"
     for attempt in range(4):
@@ -82,6 +90,13 @@ def fetch_klines(symbol: str, interval: str, limit: int = 500) -> pd.DataFrame:
     for c in ["open", "high", "low", "close", "volume"]:
         df[c] = df[c].astype(float)
     df["dt"] = pd.to_datetime(df["open_time"], unit="ms", utc=True)
+    df["close_dt"] = pd.to_datetime(df["close_time"], unit="ms", utc=True)
+
+    if drop_incomplete and len(df):
+        # A bar is complete only once its close_time is in the past.
+        now = pd.Timestamp.now(tz="UTC")
+        df = df[df["close_dt"] <= now].reset_index(drop=True)
+
     return df[["dt", "open", "high", "low", "close", "volume"]].reset_index(drop=True)
 
 

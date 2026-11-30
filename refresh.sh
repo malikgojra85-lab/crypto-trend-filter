@@ -14,7 +14,7 @@ python3 build_live.py
 python3 build_all.py
 
 echo "→ [2/2] signal scan (min vol \$$VOL)…"
-python3 build_signals.py "$VOL"
+python3 build_signals_tracked.py "$VOL"
 
 if [ "$MODE" != "--desktop-only" ]; then
   echo "→ [3/4] mobile dashboards…"

@@ -1,28 +1,18 @@
-import json, sys, datetime
+import json, sys, datetime, os
 from collections import Counter
-from signal_engine import scan_signals, to_signal_json
-from trend_engine import list_futures_symbols
 
 MINVOL = float(sys.argv[1]) if len(sys.argv) > 1 else 10_000_000
 ACCOUNT = float(sys.argv[2]) if len(sys.argv) > 2 else 10_000.0
 
-syms = list_futures_symbols(MINVOL)
-print(f"signal scan: {len(syms)} pairs (min vol ${MINVOL:,.0f})", flush=True)
-sigs, errs = scan_signals(syms, account=ACCOUNT, workers=8,
-                          progress=lambda d, n: print(f"  {d}/{n}", flush=True))
-print(f"ok {len(sigs)} · failed {len(errs)}")
-
-import urllib.request
-with urllib.request.urlopen("https://fapi.binance.com/fapi/v1/ticker/24hr", timeout=25) as r:
-    tk = json.loads(r.read().decode())
-vol = {t["symbol"]: float(t["quoteVolume"]) for t in tk}
-
-rows = []
-for s in sigs:
-    d = to_signal_json(s)
-    d["vol"] = vol.get(s.symbol, 0.0)
-    rows.append(d)
-json.dump(rows, open("/workspace/.codebuddy/signals.json", "w"), indent=1, default=str)
+# The scan itself lives in build_signals_tracked.py (it also maintains the
+# signal ledger). This script only RENDERS the JSON it produced, so the
+# desktop and mobile dashboards always show the same tracked data.
+SRC = "/workspace/.codebuddy/signals.json"
+if not os.path.exists(SRC):
+    print("no scan found — run: python3 build_signals_tracked.py", file=sys.stderr)
+    sys.exit(1)
+rows = json.load(open(SRC))
+print(f"rendering {len(rows)} rows from {SRC}")
 
 now = datetime.datetime.now(datetime.timezone.utc)
 stamp = now.strftime("%Y-%m-%d %H:%M UTC")
@@ -54,9 +44,28 @@ def signal_card(d):
     tone = "long" if side == "LONG" else "short"
     g = d["grade"] or "—"
     is_live = st == "TRIGGERED"
+
+    # Lifecycle status from the ledger — a signal that already resolved must
+    # not be presented as an open opportunity.
+    status = (d.get("ledger_status") or "").strip()
+    is_closed = bool(d.get("closed")) or status in ("STOPPED","TARGET","TP1","TP2","EXPIRED")
+    pnl_r = d.get("pnl_r", d.get("ledger_pnl_r", 0.0)) or 0.0
+    exit_px = d.get("exit_price", d.get("ledger_exit", 0.0)) or 0.0
+    bars_held = d.get("bars_held", d.get("ledger_bars", 0)) or 0
+    if status == "STOPPED":
+        status_txt, status_tone = "STOPPED", "bad"
+    elif status in ("TARGET","TP1","TP2"):
+        status_txt, status_tone = status, "good"
+    elif status == "EXPIRED":
+        status_txt, status_tone = "EXPIRED", "flat"
+    elif is_closed:
+        status_txt, status_tone = "CLOSED", "flat"
+    else:
+        status_txt, status_tone = ("● LIVE" if is_live else "○ ARMED"), ("live" if is_live else "flat")
+
     # progress of price toward target 1
     prog = 0.0
-    if is_live and d["targets"]:
+    if (is_live or is_closed) and d["targets"]:
         span = abs(d["targets"][0] - d["entry"])
         if span > 0:
             moved = (d["price"] - d["entry"]) if side == "LONG" else (d["entry"] - d["price"])
@@ -65,7 +74,21 @@ def signal_card(d):
     r_lines = "".join(f'<li>{r}</li>' for r in d["reasons"])
     w_lines = "".join(f'<li>{r}</li>' for r in d["warnings"])
 
-    if is_live:
+    if is_closed:
+        rclass = "good" if pnl_r > 0 else ("bad" if pnl_r < 0 else "flat")
+        levels = f'''
+        <div class="outcome">
+          <div class="oc"><span class="ocl">RESULT</span><span class="ocv {status_tone}">{status_txt}</span></div>
+          <div class="oc"><span class="ocl">PNL</span><span class="ocv {rclass}">{pnl_r:+.1f}R</span></div>
+          <div class="oc"><span class="ocl">EXIT</span><span class="ocv">{fmt_px(exit_px) if exit_px else "—"}</span></div>
+          <div class="oc"><span class="ocl">HELD</span><span class="ocv">{bars_held}b</span></div>
+        </div>
+        <div class="levels">
+          <div class="lv entry"><span class="lk">ENTRY</span><span class="lvv">{fmt_px(d["entry"])}</span></div>
+          <div class="lv stop"><span class="lk">STOP</span><span class="lvv">{fmt_px(d["stop"])}</span></div>
+          <div class="lv tp"><span class="lk">TP1</span><span class="lvv">{fmt_px(d["targets"][0])}</span></div>
+        </div>'''
+    elif is_live:
         levels = f'''
         <div class="levels">
           <div class="lv entry"><span class="lk">ENTRY</span><span class="lvv">{fmt_px(d["entry"])}</span></div>
@@ -87,8 +110,8 @@ def signal_card(d):
         levels = f'<div class="waiting">Waiting for 15M trigger · 1H {d["htf_state"].lower()}</div>'
 
     return f'''
-<div class="card {tone} {'live' if is_live else 'armed'}" data-side="{side}" data-state="{st}"
-     data-grade="{g}" data-trig="{d['trigger']}" data-vol="{int(d['vol'])}" data-q="{d['quality']}"
+<div class="card {tone} {'closed' if is_closed else ('live' if is_live else 'armed')}" data-side="{side}" data-state="{st}"
+     data-status="{status}" data-grade="{g}" data-trig="{d['trigger']}" data-vol="{int(d['vol'])}" data-q="{d['quality']}"
      data-sym="{sym.lower()}">
   <div class="chead">
     <div class="lhs">
@@ -101,7 +124,7 @@ def signal_card(d):
     </div>
   </div>
   <div class="statebar">
-    <span class="pill {tone}">{'● LIVE' if is_live else '○ ARMED'}</span>
+    <span class="pill {status_tone}">{status_txt}</span>
     <span class="trig">{d['trigger'] if d['trigger']!='NONE' else 'awaiting trigger'}</span>
     <span class="q">Q {d['quality']:.0f}</span>
   </div>
@@ -121,10 +144,13 @@ def signal_card(d):
 
 cnt = Counter(d["state"] for d in rows)
 grades = Counter(d["grade"] for d in rows if d["grade"])
-live = [d for d in rows if d["state"] == "TRIGGERED"]
+live = [d for d in rows if d["state"] == "TRIGGERED" and not d.get("closed")]
+closed = [d for d in rows if d.get("closed")]
 longs = [d for d in live if d["side"] == "LONG"]
 shorts = [d for d in live if d["side"] == "SHORT"]
 total_risk = sum(d["risk_amount"] for d in live)
+c_r = sum(d.get("pnl_r") or 0 for d in closed)
+c_wr = (len([d for d in closed if (d.get("pnl_r") or 0) > 0]) / len(closed) * 100) if closed else 0
 
 html = f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -197,6 +223,19 @@ h1{{font-size:20px;letter-spacing:-.3px;font-weight:600;display:flex;align-items
 .pill{{padding:2px 7px;border-radius:4px;border:1px solid;font-weight:600;letter-spacing:.4px}}
 .pill.long{{color:var(--green);background:#0d2a18;border-color:#1b5e35}}
 .pill.short{{color:var(--red);background:#2a0f0f;border-color:#7a2020}}
+.pill.good{{color:var(--green);background:#0d2a18;border-color:#1b5e35}}
+.pill.bad{{color:var(--red);background:#2a0f0f;border-color:#7a2020}}
+.pill.flat{{color:var(--dim);background:#1a1f28;border-color:#2a3340}}
+.pill.live{{color:var(--green);background:#0d2a18;border-color:#1b5e35}}
+.card.closed{{opacity:.92}}
+.card.closed::before{{background:var(--dim)}}
+.outcome{{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:9px}}
+.oc{{background:#0d1117;border:1px solid #1e2630;border-radius:6px;padding:5px 6px;
+  display:flex;flex-direction:column;gap:1px;min-width:0}}
+.ocl{{font-size:7px;color:var(--dim);letter-spacing:.6px}}
+.ocv{{font-size:10.5px;font-weight:700;font-variant-numeric:tabular-nums;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.ocv.good{{color:var(--green)}} .ocv.bad{{color:var(--red)}} .ocv.flat{{color:var(--dim)}}
 .trig{{color:var(--dim);letter-spacing:.3px}}
 .q{{margin-left:auto;color:var(--dim);font-variant-numeric:tabular-nums}}
 
@@ -281,6 +320,7 @@ footer b{{color:#9aa6b6}}
   <div class="sc"><div class="k">Armed</div><div class="v y">{cnt['ARMED']}</div><div class="d">awaiting trigger</div></div>
   <div class="sc"><div class="k">A / B Grade</div><div class="v">{grades['A']} / {grades['B']}</div><div class="d">highest quality</div></div>
   <div class="sc"><div class="k">Total Risk</div><div class="v">${total_risk:,.0f}</div><div class="d">if all live hit stops</div></div>
+  <div class="sc"><div class="k">Closed</div><div class="v">{len(closed)}</div><div class="d">{c_r:+.1f}R · {c_wr:.0f}% win</div></div>
 </div>
 
 <div class="toolbar">
@@ -292,6 +332,7 @@ footer b{{color:#9aa6b6}}
   <button class="tb" data-f="AB">A + B</button>
   <button class="tb" data-f="breakout">BREAKOUT</button>
   <button class="tb" data-f="pullback">PULLBACK</button>
+  <button class="tb" data-f="closed">CLOSED {len(closed)}</button>
   <input class="search" id="q" placeholder="search…">
   <div class="legend"><span>Q = quality 0-100</span></div>
 </div>
@@ -317,15 +358,17 @@ function apply(){{
   let n=0;
   cards.forEach(c=>{{
     const st=c.dataset.state, side=c.dataset.side, g=c.dataset.grade,
-          tr=(c.dataset.trig||'').toLowerCase(), sym=c.dataset.sym;
+          tr=(c.dataset.trig||'').toLowerCase(), sym=c.dataset.sym,
+          cl=c.classList.contains('closed');
     let ok=true;
-    if(F==='live') ok = st==='TRIGGERED';
-    else if(F==='long') ok = st==='TRIGGERED' && side==='LONG';
-    else if(F==='short') ok = st==='TRIGGERED' && side==='SHORT';
-    else if(F==='A') ok = st==='TRIGGERED' && g==='A';
-    else if(F==='AB') ok = st==='TRIGGERED' && (g==='A'||g==='B');
-    else if(F==='breakout') ok = st==='TRIGGERED' && tr==='breakout';
-    else if(F==='pullback') ok = st==='TRIGGERED' && tr==='pullback';
+    if(F==='live') ok = st==='TRIGGERED' && !cl;
+    else if(F==='closed') ok = cl;
+    else if(F==='long') ok = st==='TRIGGERED' && !cl && side==='LONG';
+    else if(F==='short') ok = st==='TRIGGERED' && !cl && side==='SHORT';
+    else if(F==='A') ok = st==='TRIGGERED' && !cl && g==='A';
+    else if(F==='AB') ok = st==='TRIGGERED' && !cl && (g==='A'||g==='B');
+    else if(F==='breakout') ok = st==='TRIGGERED' && !cl && tr==='breakout';
+    else if(F==='pullback') ok = st==='TRIGGERED' && !cl && tr==='pullback';
     if(ok && Q) ok = sym.includes(Q);
     c.classList.toggle('hidden',!ok); if(ok) n++;
   }});

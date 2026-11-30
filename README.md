@@ -113,6 +113,46 @@ python3 monitor.py --json               # machine-readable output
 Open `crypto_trend_filter_all.html` (trend filter) and `signal_engine_dashboard.html`
 (entries, stops, targets, sizing) in a browser after running `refresh.sh`.
 
+### Signal lifecycle — signals now close
+
+Every signal the engine fires is written to a **ledger** (`.codebuddy/signals_ledger.json`)
+with its entry, stop and targets frozen at trigger time. Each subsequent closed
+15M candle is checked against them, so a signal resolves to:
+
+| Status | Meaning |
+| --- | --- |
+| `LIVE` | triggered, still inside entry→TP3 range |
+| `STOPPED` | stop was hit · `−1.0R` |
+| `TP1` / `TP2` | first/second target reached · `+1R` / `+2R` |
+| `TARGET` | final target reached · `+3R` |
+| `EXPIRED` | neither target nor stop reached within the window |
+
+Without this a card could sit "open" forever — a setup that had already blown
+through its stop still looked live. If one candle touches both the stop and a
+target, the stop wins: the intrabar path is unknown, so the conservative
+assumption applies.
+
+The mobile dashboard has a **Results** tab showing the ledger history —
+closed count, win rate, total R, a per-trigger breakdown, and the most recent
+closed signals.
+
+```bash
+python3 seed_ledger.py 7 10000000   # backfill 7 days of history
+python3 signal_ledger.py --stats    # win rate / R summary
+```
+
+### Closed bars only
+
+Binance's klines API returns the **still-forming candle** as the last element.
+Its "close" is a live tick that can still move, so a signal triggered on that
+bar is not reproducible — the entry price can vanish within minutes. Every
+reading in this system now uses bars that have actually closed
+(`fetch_klines(..., drop_incomplete=True)`).
+
+`RECLAIM` also requires the close to land at least **0.25% past EMA50**. A bare
+wick through a moving average is not a reclaim — without that filter, an EMA50
+cross fired on QNT 13 times in 500 bars.
+
 ### On a phone
 
 **Live URL:** **https://malikgojra85-lab.github.io/crypto-trend-filter/**
@@ -176,6 +216,9 @@ print(json.loads(to_json(r)))
 | | `build_signals.py` | Render the signal dashboard |
 | `build_trend_mobile.py` | Render the scan JSON → mobile trend dashboard |
 | `build_signals_mobile.py` | Render the signal JSON → mobile signal dashboard |
+| `signal_ledger.py` | Persistent signal lifecycle — record, resolve, report win rate |
+| `build_signals_tracked.py` | Scan + ledger maintenance (writes `.codebuddy/signals.json`) |
+| `seed_ledger.py` | Backfill the ledger with N days of historical signals |
 | `index_mobile.html` | Mobile launcher page (source; copied to `index.html` by `refresh.sh`) |
 | `docs/` | Committed copy of the dashboards — this is what GitHub Pages serves |
 | `refresh.sh` | Scan everything → rebuild all dashboards (`--publish` also pushes) |
